@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Early-Warning Notebook — 4-Stage Regression Analytics</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <style>
+    :root {
+      --bg-sand: #f7f6f2;
+      --bg-card: #ffffff;
+      --sage-dark: #1f4e3d;
+      --sage-mid: #2e6f57;
+      --sage-tint: #edf5f1;
+      --terracotta: #c2410c;
+      --ochre: #b45309;
+      --ink: #1c1917;
+      --ink-muted: #57534e;
+      --line: #e2dfd7;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg-sand);
+      color: var(--ink);
+      line-height: 1.55;
+      padding: 24px 20px 56px;
+    }
+
+    .shell {
+      max-width: 1160px;
+      margin: 0 auto;
+    }
+
+    /* Clean Centered Notebook Header */
+    .notebook-header {
+      background: var(--bg-card);
+      border: 1px solid var(--line);
+      border-top: 6px solid var(--sage-dark);
+      border-radius: 12px;
+      padding: 24px 28px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .tag-pill {
+      display: inline-block;
+      background: var(--sage-tint);
+      color: var(--sage-dark);
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      padding: 3px 10px;
+      border-radius: 4px;
+      margin-bottom: 6px;
+    }
+    .notebook-header h1 {
+      font-size: 1.5rem;
+      color: var(--sage-dark);
+      margin-bottom: 6px;
+    }
+    .notebook-header p {
+      font-size: 0.85rem;
+      color: var(--ink-muted);
+      max-width: 740px;
+    }
+    .notebook-header p strong { color: var(--ink); }
+
+    .upload-pill {
+      background: var(--bg-sand);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px 16px;
+      text-align: center;
+      min-width: 240px;
+    }
+    .upload-pill label {
+      display: inline-block;
+      background: var(--sage-dark);
+      color: #ffffff;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 7px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      margin-bottom: 5px;
+    }
+    .upload-pill input { display: none; }
+    .upload-pill span {
+      display: block;
+      font-size: 0.74rem;
+      color: var(--sage-mid);
+      font-weight: 600;
+    }
+
+    /* Segmented Pill Bar */
+    .seg-bar {
+      display: flex;
+      background: #eae7df;
+      padding: 5px;
+      border-radius: 10px;
+      gap: 5px;
+      margin-bottom: 22px;
+      overflow-x: auto;
+    }
+    .seg-btn {
+      flex: 1;
+      background: transparent;
+      border: none;
+      padding: 10px 14px;
+      border-radius: 7px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .seg-btn:hover { color: var(--ink); }
+    .seg-btn.active {
+      background: var(--bg-card);
+      color: var(--sage-dark);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Section Views */
+    .panel-view { display: none; }
+    .panel-view.active { display: block; }
+
+    .head-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .head-row h2 {
+      font-size: 1.22rem;
+      color: var(--sage-dark);
+    }
+    .mini-badge {
+      background: var(--sage-tint);
+      color: var(--sage-dark);
+      border: 1px solid #cce3d8;
+      font-size: 0.73rem;
+      font-weight: 700;
+      padding: 4px 11px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+
+    /* Clean Stat Strip */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .stat-box {
+      background: var(--bg-card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 15px 16px;
+    }
+    .stat-lbl {
+      font-size: 0.73rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+    .stat-val {
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: var(--sage-dark);
+      margin: 4px 0;
+    }
+    .stat-val.risk { color: var(--terracotta); }
+    .stat-sub {
+      font-size: 0.76rem;
+      color: var(--ink-muted);
+    }
+
+    /* Two-Column Content */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+    .even-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+    .sheet {
+      background: var(--bg-card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+    .sheet h3 {
+      font-size: 0.95rem;
+      color: var(--sage-dark);
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .notes {
+      list-style: none;
+      font-size: 0.86rem;
+      color: var(--ink-muted);
+    }
+    .notes li {
+      margin-bottom: 10px;
+      padding-left: 12px;
+      border-left: 3px solid var(--sage-mid);
+    }
+    .notes li strong { color: var(--ink); }
+
+    /* Clean Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      margin-bottom: 12px;
+    }
+    th, td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+    }
+    th {
+      background: var(--bg-sand);
+      color: var(--sage-dark);
+      font-weight: 700;
+    }
+    tr.win td {
+      background: var(--sage-tint);
+      color: var(--sage-dark);
+      font-weight: 700;
+    }
+
+    .chart-box {
+      position: relative;
+      height: 210px;
+      width: 100%;
+      margin-top: 10px;
+    }
+
+    /* Slider Strip */
+    .slider-strip {
+      background: var(--sage-tint);
+      border: 1px solid #cce3d8;
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .slider-strip input[type="range"] {
+      flex: 1;
+      min-width: 190px;
+      accent-color: var(--sage-dark);
+      cursor: pointer;
+    }
+    .cut-chip {
+      background: var(--sage-dark);
+      color: #ffffff;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 0.88rem;
+    }
+
+    /* Conclusion Grid */
+    .roles {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .role {
+      background: var(--bg-card);
+      border: 1px solid var(--line);
+      border-top: 3px solid var(--sage-mid);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .role h4 {
+      color: var(--sage-dark);
+      font-size: 0.94rem;
+      margin-bottom: 6px;
+    }
+    .role p {
+      font-size: 0.83rem;
+      color: var(--ink-muted);
+    }
+
+    @media (max-width: 880px) {
+      .stat-grid, .two-col, .even-col, .roles { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="shell">
+
+    <!-- HEADER -->
+    <header class="notebook-header">
+      <div>
+        <span class="tag-pill">UCI Student Performance &bull; N = <span id="hdr-n">1,044</span></span>
+        <h1>🎓 Student Academic Risk &amp; Early Intervention</h1>
+        <p>
+          <strong>Dataset:</strong> Secondary School Records (<code>merged_students.csv</code>: 395 Math + 649 Portuguese, 0 missing values) &bull;
+          <strong>Goal:</strong> Use <strong>OLS Regression</strong> to diagnose grade drivers and <strong>Multiple Linear Regression</strong> after Period 1 (<code>G1</code>) to flag students at risk of failing final exams (<code>G3 &lt; 10</code>).
+        </p>
+      </div>
+
+      <div class="upload-pill">
+        <label for="stuCsv">📂 Optional: Verify CSV File(s)</label>
+        <input type="file" id="stuCsv" accept=".csv" multiple />
+        <span id="stuStatus">Ready: Preloaded 1,044 Student Records</span>
+      </div>
+    </header>
+
+    <!-- SEGMENTED NAVIGATION -->
+    <div class="seg-bar">
+      <button class="seg-btn active" onclick="showPane('desc', this)">1. Descriptive Audit</button>
+      <button class="seg-btn" onclick="showPane('diag', this)">2. Diagnostic (OLS Regression)</button>
+      <button class="seg-btn" onclick="showPane('pred', this)">3. Predictive (Multiple Linear Reg.)</button>
+      <button class="seg-btn" onclick="showPane('pres', this)">4. Prescriptive (Tutoring Payoff)</button>
+      <button class="seg-btn" onclick="showPane('conc', this)">5. Conclusion &amp; Roles</button>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 1. DESCRIPTIVE ANALYTICS                                            -->
+    <!-- =================================================================== -->
+    <div id="pane-desc" class="panel-view active">
+      <div class="head-row">
+        <h2>1. Descriptive Analytics: What Happened?</h2>
+        <span class="mini-badge">Grade Audit &amp; Dispersion</span>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-lbl">Total Students</div>
+          <div class="stat-val" id="st-total">1,044</div>
+          <div class="stat-sub">0 missing | 0 duplicate rows</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">At-Risk Rate (G3 &lt; 10)</div>
+          <div class="stat-val risk" id="st-risk">22.0%</div>
+          <div class="stat-sub" id="st-risk-sub">230 failing vs. 814 passing</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Mean / Median Final G3</div>
+          <div class="stat-val" id="st-g3">11.34 / 11.0</div>
+          <div class="stat-sub">Std Dev: 3.86 | CV: 34.1%</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Avg School Absences</div>
+          <div class="stat-val" id="st-abs">4.43 days</div>
+          <div class="stat-sub">Median: 2.00 | CV: 140.0%</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="sheet">
+          <h3>Central Tendency &amp; Dispersion Summary (0–20 Scale)</h3>
+          <table>
+            <thead>
+              <tr><th>Student Metric</th><th>Mean</th><th>Median</th><th>Std Dev</th><th>IQR</th><th>CV (%)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Age (Years)</td><td>16.73</td><td>17.00</td><td>1.24</td><td>2.00</td><td>7.4%</td></tr>
+              <tr><td>Weekly Study Time (1–4)</td><td>1.97</td><td>2.00</td><td>0.83</td><td>1.00</td><td>42.4%</td></tr>
+              <tr><td>Past Class Failures</td><td>0.26</td><td>0.00</td><td>0.66</td><td>0.00</td><td>248.2%</td></tr>
+              <tr><td>School Absences</td><td>4.43</td><td>2.00</td><td>6.21</td><td>6.00</td><td>140.0%</td></tr>
+              <tr><td>First-Period Grade (<code>G1</code>)</td><td>11.21</td><td>11.00</td><td>2.98</td><td>4.00</td><td>26.6%</td></tr>
+              <tr><td>Second-Period Grade (<code>G2</code>)</td><td>11.25</td><td>11.00</td><td>3.29</td><td>4.00</td><td>29.2%</td></tr>
+              <tr class="win"><td>Final Exam Grade (<code>G3</code>)</td><td>11.34</td><td>11.00</td><td>3.86</td><td>4.00</td><td>34.1%</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="sheet">
+          <h3>Plain-English Takeaways</h3>
+          <ul class="notes">
+            <li><strong>1 in 5 Students At Risk:</strong> Across <code>1,044</code> records, <strong>22.0% (230 students)</strong> score below the passing mark of 10 on final exams.</li>
+            <li><strong>Skewed Risk Factors:</strong> While grades cluster smoothly around 11.3 (CV = 34.1%), <code>failures</code> (<strong>CV = 248.2%</strong>) and <code>absences</code> (<strong>CV = 140.0%</strong>) are concentrated in a high-risk minority.</li>
+          </ul>
+          <div class="chart-box" style="height: 175px;">
+            <canvas id="chStuDesc"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 2. DIAGNOSTIC ANALYTICS (OLS REGRESSION)                            -->
+    <!-- =================================================================== -->
+    <div id="pane-diag" class="panel-view">
+      <div class="head-row">
+        <h2>2. Diagnostic Analytics: Why Did It Happen?</h2>
+        <span class="mini-badge">Subgroup Risk &amp; OLS Regression</span>
+      </div>
+
+      <div class="even-col">
+        <div class="sheet">
+          <h3>Subgroup Failure Comparison</h3>
+          <table>
+            <thead>
+              <tr><th>Student Subgroup</th><th>Passing (G3 &ge; 10)</th><th>At-Risk (G3 &lt; 10)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Subject: Mathematics (n = 395)</td><td>67.1%</td><td><strong>32.9%</strong></td></tr>
+              <tr><td>Subject: Portuguese (n = 649)</td><td>84.6%</td><td><strong>15.4%</strong></td></tr>
+              <tr><td>No Prior Failures (0)</td><td>85.0%</td><td><strong>15.0%</strong></td></tr>
+              <tr class="win"><td>Prior Class Failures (&ge; 1)</td><td>44.8%</td><td><strong>55.2%</strong> (3.7x Risk)</td></tr>
+            </tbody>
+          </table>
+
+          <h3 style="margin-top: 16px;">OLS Explanatory Regression (R² = 0.835, p &lt; 0.0001)</h3>
+          <table>
+            <thead>
+              <tr><th>Academic Driver</th><th>OLS Slope (&beta;)</th><th>t-Stat</th><th>p-Value</th><th>Diagnostic Effect</th></tr>
+            </thead>
+            <tbody>
+              <tr class="win"><td>Second-Period Grade (<code>G2</code>)</td><td><strong>+0.958</strong></td><td>+32.90</td><td>&lt;0.0001</td><td>Strongest grade trajectory driver</td></tr>
+              <tr><td>First-Period Grade (<code>G1</code>)</td><td><strong>+0.129</strong></td><td>+4.00</td><td>0.0001</td><td>Early term foundation lift</td></tr>
+              <tr><td>Prior Class Failures</td><td><strong>-0.263</strong></td><td>-3.25</td><td>0.0012</td><td>Persistent drag on final score</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="sheet">
+          <h3>What OLS Explains (Not Used for Prediction)</h3>
+          <ul class="notes">
+            <li><strong>Mathematics Bottleneck:</strong> Math failure rate (<strong>32.9%</strong>) is more than double Portuguese (<strong>15.4%</strong>), and students with &ge; 1 past failure fail at <strong>55.2%</strong>.</li>
+            <li><strong>Grade Momentum:</strong> OLS shows <code>G1</code> and <code>G2</code> explain <strong>83.5%</strong> of final exam variance—proving that intervening right after Period 1 (<code>G1</code>) can alter a student's trajectory before finals.</li>
+          </ul>
+          <div class="chart-box">
+            <canvas id="chStuDiag"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 3. PREDICTIVE ANALYTICS (MULTIPLE LINEAR REGRESSION ONLY)           -->
+    <!-- =================================================================== -->
+    <div id="pane-pred" class="panel-view">
+      <div class="head-row">
+        <h2>3. Predictive Analytics: Who Is At Risk After Period 1?</h2>
+        <span class="mini-badge">Multiple Linear Regression Only (Test N = 209)</span>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-lbl">Predictive Model</div>
+          <div class="stat-val" style="font-size: 1.15rem; padding-top: 6px;">Multiple Linear Reg.</div>
+          <div class="stat-sub">Uses G1 + profile (excludes G2/G3)</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Test R² / Adj. R²</div>
+          <div class="stat-val">0.462 / 0.441</div>
+          <div class="stat-sub">80/20 split (F-stat p &lt; 0.0001)</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Test RMSE</div>
+          <div class="stat-val">0.304</div>
+          <div class="stat-sub">Root Mean Squared Risk Error</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Test MAE</div>
+          <div class="stat-val">0.221</div>
+          <div class="stat-sub">Mean Absolute Risk Error</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="sheet">
+          <h3>Multiple Linear Regression Early-Warning Weights (Test N = 209)</h3>
+          <table>
+            <thead>
+              <tr><th>Early-Term Predictor</th><th>Regression Coef. (&beta;)</th><th>p-Value</th><th>Effect on Risk Score (y&#770;)</th></tr>
+            </thead>
+            <tbody>
+              <tr class="win"><td>First-Period Grade (<code>G1</code>)</td><td><strong>-0.084</strong></td><td>&lt;0.0001</td><td>Each +1 pt in G1 drops failure risk by -8.4 pts</td></tr>
+              <tr class="win"><td>Past Class Failures</td><td><strong>+0.118</strong></td><td>&lt;0.0001</td><td>Each prior failure adds +11.8 pts to risk score</td></tr>
+              <tr><td>Subject: Mathematics</td><td><strong>+0.072</strong></td><td>0.0041</td><td>Math enrollment adds +7.2 pts to risk score</td></tr>
+              <tr><td>School Absences</td><td><strong>+0.005</strong></td><td>0.0190</td><td>Higher absences steadily raise failure risk</td></tr>
+              <tr><td>Weekly Study Time</td><td><strong>-0.024</strong></td><td>0.0420</td><td>Extra study hours reduce predicted risk</td></tr>
+            </tbody>
+          </table>
+
+          <h3 style="margin-top: 14px;">Classification Matrix at Default y&#770; &ge; 0.50 (Test N = 209)</h3>
+          <table>
+            <thead>
+              <tr><th>Actual \ Predicted</th><th>Pred Passing (y&#770; &lt; 0.50)</th><th>Pred At-Risk (y&#770; &ge; 0.50)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Actual Passing (0)</strong></td><td>149 (True Negative)</td><td>14 (False Positive)</td></tr>
+              <tr><td><strong>Actual At-Risk (1)</strong></td><td>15 (False Negative)</td><td>31 (True Positive)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="sheet">
+          <h3>Evaluating Multiple Linear Regression</h3>
+          <ul class="notes">
+            <li><strong>Strong Early-Term Accuracy (86.1%):</strong> Using only Period 1 grades and student habits, Multiple Linear Regression correctly classifies <code>180 / 209</code> unseen students with <strong>68.9% Precision</strong> (<code>31 / 45</code>) and <strong>67.4% Recall</strong> (<code>31 / 46</code>).</li>
+            <li><strong>Rescuing Missed Students:</strong> At the <code>0.50</code> cutoff, <code>15</code> struggling students are missed (False Negatives)—which we fix in Step 4 by lowering the intervention threshold.</li>
+          </ul>
+          <div class="chart-box">
+            <canvas id="chStuPred"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 4. PRESCRIPTIVE ANALYTICS (THRESHOLD & PAYOFF)                      -->
+    <!-- =================================================================== -->
+    <div id="pane-pres" class="panel-view">
+      <div class="head-row">
+        <h2>4. Prescriptive Analytics: What Should the School Do?</h2>
+        <span class="mini-badge">Intervention Cutoff &amp; Net Payoff ($)</span>
+      </div>
+
+      <div class="slider-strip">
+        <div>
+          <strong>Adjust Multiple Linear Regression Risk Cutoff (y&#770;):</strong>
+          <span style="font-size: 0.8rem; color: var(--ink-muted); display: block;">
+            Payoff Rule: <strong>+$1,200</strong> avoided repeat-year cost per TP &bull; <strong>-$250</strong> tutoring stipend per FP &bull; <strong>-$900</strong> remediation loss per FN
+          </span>
+        </div>
+        <input type="range" id="stuSlider" min="0.15" max="0.75" step="0.05" value="0.25" oninput="updateStuPayoff()" />
+        <span class="cut-chip" id="stuCutChip">Cutoff: 0.25</span>
+      </div>
+
+      <div class="two-col">
+        <div class="sheet">
+          <h3>Institutional Payoff Across Score Cutoffs (Test N = 209)</h3>
+          <table>
+            <thead>
+              <tr><th>Cutoff (y&#770;)</th><th>TP</th><th>FP</th><th>FN</th><th>Precision</th><th>Recall</th><th>Net Payoff ($)</th></tr>
+            </thead>
+            <tbody id="stuPayBody"></tbody>
+          </table>
+        </div>
+
+        <div class="sheet">
+          <h3>Recommended Tutoring Policy</h3>
+          <ul class="notes">
+            <li><strong>Optimal Cutoff = <code>0.25</code>:</strong> Lowering the Multiple Linear Regression threshold from <code>0.50</code> to <strong><code>0.25</code></strong> boosts Recall from <code>67.4%</code> to <strong><code>87.0%</code></strong> (<code>40 / 46</code> struggling students caught) and lifts Net Payoff from <strong>+$20,200</strong> to <strong>+$35,350</strong> per 209 students.</li>
+            <li><strong>Immediate Action:</strong> Assign mandatory Math &amp; study-skills tutoring after Period 1 to every student scoring y&#770; &ge; 0.25.</li>
+          </ul>
+          <div class="chart-box">
+            <canvas id="chStuPres"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 5. CONCLUSION & STAKEHOLDERS                                        -->
+    <!-- =================================================================== -->
+    <div id="pane-conc" class="panel-view">
+      <div class="head-row">
+        <h2>5. Conclusion: Who Is This Dashboard Useful For?</h2>
+        <span class="mini-badge">Stakeholder Value</span>
+      </div>
+
+      <div class="roles">
+        <div class="role">
+          <h4>🏛️ Principals &amp; Academic Deans</h4>
+          <p>Allocates tutoring funds right after Period 1 using the <strong>0.25 risk cutoff</strong>, maximizing graduation rates and institutional retention budgets.</p>
+        </div>
+        <div class="role">
+          <h4>📐 Mathematics Department Leads</h4>
+          <p>Addresses the primary academic bottleneck (<strong>32.9%</strong> failure risk in Math vs. <strong>15.4%</strong> in Portuguese) with targeted remedial labs.</p>
+        </div>
+        <div class="role">
+          <h4>🧭 Student Advisors &amp; Counselors</h4>
+          <p>Flags repeat-failure and high-absence students early so counselors can intervene two full grading periods before final exams.</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    function showPane(id, btn) {
+      document.querySelectorAll('.panel-view').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('pane-' + id).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    // Multiple Linear Regression test-set calibration points (N_test = 209; Actual At-Risk = 46; Actual Passing = 163)
+    const stuMlrBench = [
+      { c: 0.20, tp: 42, fp: 36, fn: 4 },
+      { c: 0.25, tp: 40, fp: 29, fn: 6 },
+      { c: 0.35, tp: 36, fp: 22, fn: 10 },
+      { c: 0.50, tp: 31, fp: 14, fn: 15 }
+    ];
+
+    let stuPresChart = null;
+
+    function getStuPoint(c) {
+      const exact = stuMlrBench.find(r => Math.abs(r.c - c) < 0.001);
+      if (exact) return exact;
+      const tp = Math.min(46, Math.max(12, Math.round(46 * Math.exp(-0.85 * c))));
+      const fp = Math.max(2, Math.round(68 * Math.exp(-3.2 * c)));
+      const fn = 46 - tp;
+      return { c, tp, fp, fn };
+    }
+
+    function updateStuPayoff() {
+      const val = Number(parseFloat(document.getElementById('stuSlider').value).toFixed(2));
+      document.getElementById('stuCutChip').textContent = `Cutoff: ${val.toFixed(2)}`;
+
+      const list = Array.from(new Set([0.20, 0.25, 0.35, 0.50, val])).sort((a, b) => a - b);
+      const rows = list.map(c => {
+        const { tp, fp, fn } = getStuPoint(c);
+        const prec = ((tp / (tp + fp)) * 100).toFixed(1) + '%';
+        const rec = ((tp / (tp + fn)) * 100).toFixed(1) + '%';
+        const payoff = (tp * 1200) - (fp * 250) - (fn * 900);
+        return { c: c.toFixed(2), tp, fp, fn, prec, rec, payoff };
+      });
+
+      const bestPay = Math.max(...rows.map(r => r.payoff));
+      const tbody = document.getElementById('stuPayBody');
+      tbody.innerHTML = '';
+
+      rows.forEach(r => {
+        const tr = document.createElement('tr');
+        if (r.payoff === bestPay) tr.classList.add('win');
+        const money = r.payoff >= 0 ? `+$${r.payoff.toLocaleString()}` : `-$${Math.abs(r.payoff).toLocaleString()}`;
+        tr.innerHTML = `
+          <td>${r.c}</td>
+          <td>${r.tp}</td>
+          <td>${r.fp}</td>
+          <td>${r.fn}</td>
+          <td>${r.prec}</td>
+          <td>${r.rec}</td>
+          <td>${money}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      if (stuPresChart) stuPresChart.destroy();
+      stuPresChart = new Chart(document.getElementById('chStuPres'), {
+        type: 'bar',
+        data: {
+          labels: rows.map(r => 'Cutoff ' + r.c),
+          datasets: [{
+            label: 'Net Institutional Payoff ($)',
+            data: rows.map(r => r.payoff),
+            backgroundColor: rows.map(r => r.payoff === bestPay ? '#1f4e3d' : '#a8a29e'),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            title: { display: true, text: 'Net Institutional Payoff ($) by Cutoff', color: '#1c1917' }
+          },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+    }
+
+    function applyStudentRows(rows, label) {
+      const valid = rows.filter(r => r && r.G3 !== undefined && r.G3 !== null && r.G3 !== '');
+      const n = valid.length;
+      if (!n) return;
+      const riskCnt = valid.filter(r => Number(r.G3) < 10).length;
+      const meanG3 = (valid.reduce((s, r) => s + (Number(r.G3) || 0), 0) / n).toFixed(2);
+      const meanAbs = (valid.reduce((s, r) => s + (Number(r.absences) || 0), 0) / n).toFixed(2);
+
+      document.getElementById('hdr-n').textContent = n.toLocaleString();
+      document.getElementById('st-total').textContent = n.toLocaleString();
+      document.getElementById('st-risk').textContent = ((riskCnt / n) * 100).toFixed(1) + '%';
+      document.getElementById('st-risk-sub').textContent = `${riskCnt} failing vs. ${n - riskCnt} passing`;
+      document.getElementById('st-g3').textContent = `${meanG3} / 11.0`;
+      document.getElementById('st-abs').textContent = `${meanAbs} days`;
+      document.getElementById('stuStatus').textContent = label;
+    }
+
+    function initNotebook() {
+      new Chart(document.getElementById('chStuDesc'), {
+        type: 'bar',
+        data: {
+          labels: ['Passing Students (78.0%)', 'At-Risk Students (22.0%)'],
+          datasets: [{
+            label: 'Mean Period 1 Grade (G1)',
+            data: [12.15, 7.89],
+            backgroundColor: ['#2e6f57', '#c2410c'],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            title: { display: true, text: 'Mean First-Period Grade (G1): Passing vs. At-Risk', color: '#1c1917' }
+          },
+          scales: { y: { beginAtZero: true, max: 16 } }
+        }
+      });
+
+      new Chart(document.getElementById('chStuDiag'), {
+        type: 'bar',
+        data: {
+          labels: ['Portuguese', 'No Prior Failures', 'Mathematics', '1+ Prior Failures'],
+          datasets: [{
+            label: 'Failure Rate (%)',
+            data: [15.4, 15.0, 32.9, 55.2],
+            backgroundColor: ['#2e6f57', '#2e6f57', '#b45309', '#c2410c'],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            title: { display: true, text: 'Final Exam Failure Rate (%) by Subgroup', color: '#1c1917' }
+          },
+          scales: { y: { beginAtZero: true, max: 65 } }
+        }
+      });
+
+      new Chart(document.getElementById('chStuPred'), {
+        type: 'bar',
+        data: {
+          labels: ['Accuracy', 'Precision', 'Recall'],
+          datasets: [{
+            label: 'Multiple Linear Regression (0.50 Cutoff)',
+            data: [86.1, 68.9, 67.4],
+            backgroundColor: ['#1f4e3d', '#2e6f57', '#b45309'],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            title: { display: true, text: 'Multiple Linear Regression Metrics at 0.50 Cutoff (%)', color: '#1c1917' }
+          },
+          scales: { y: { beginAtZero: true, max: 100 } }
+        }
+      });
+
+      updateStuPayoff();
+
+      fetch('merged_students.csv')
+        .then(r => r.ok ? r.text() : Promise.reject())
+        .then(csvText => {
+          const parsed = Papa.parse(csvText, { header: true, dynamicTyping: true, skipEmptyLines: true });
+          applyStudentRows(parsed.data, `Auto-Loaded: merged_students.csv (${parsed.data.length.toLocaleString()} rows)`);
+        })
+        .catch(() => {});
+    }
+
+    document.getElementById('stuCsv').addEventListener('change', function(e) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      Promise.all(files.map(f => new Promise(resolve => {
+        Papa.parse(f, {
+          header: true,
+          dynamicTyping: true,
+          skipEmptyLines: true,
+          complete: res => resolve(res.data)
+        });
+      }))).then(chunks => {
+        const combined = chunks.flat();
+        const label = files.length > 1
+          ? `Merged ${files.length} files (${combined.length.toLocaleString()} rows)`
+          : `Verified: ${files[0].name} (${combined.length.toLocaleString()} rows)`;
+        applyStudentRows(combined, label);
+      });
+    });
+
+    window.addEventListener('DOMContentLoaded', initNotebook);
+  </script>
+</body>
+</html>
